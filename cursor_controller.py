@@ -10,21 +10,18 @@ from config import (
     CURSOR_DEADBAND,
     MIN_SMOOTHING_FACTOR,
     MAX_SMOOTHING_FACTOR,
-    FAST_MOVEMENT_THRESHOLD
+    FAST_MOVEMENT_THRESHOLD,
 )
 
 
 class CursorController:
     """
-    Handles camera-to-screen mapping, cursor smoothing,
-    and PyAutoGUI mouse operations.
+    Handles camera-to-screen mapping, cursor smoothing, and PyAutoGUI mouse operations.
     """
 
     def __init__(self):
 
-        self.screen_width, self.screen_height = (
-            pyautogui.size()
-        )
+        self.screen_width, self.screen_height = pyautogui.size()
 
         pyautogui.FAILSAFE = False
 
@@ -34,13 +31,10 @@ class CursorController:
         self.previous_raw_x = None
         self.previous_raw_y = None
 
-    def map_to_screen(
-        self,
-        x,
-        y,
-        frame_width,
-        frame_height
-    ):
+        # Track whether this controller is holding the left mouse button
+        self.mouse_button_held = False
+
+    def map_to_screen(self, x, y, frame_width, frame_height):
         """
         Map camera coordinates to screen coordinates.
         """
@@ -57,15 +51,9 @@ class CursorController:
             * self.screen_height
         )
 
-        raw_screen_x = max(
-            0,
-            min(self.screen_width - 1, raw_screen_x)
-        )
+        raw_screen_x = max(0, min(self.screen_width - 1, raw_screen_x))
 
-        raw_screen_y = max(
-            0,
-            min(self.screen_height - 1, raw_screen_y)
-        )
+        raw_screen_y = max(0, min(self.screen_height - 1, raw_screen_y))
 
         return raw_screen_x, raw_screen_y
 
@@ -79,11 +67,7 @@ class CursorController:
             self.previous_raw_x = raw_x
             self.previous_raw_y = raw_y
 
-    def get_adaptive_factor(
-        self,
-        raw_x,
-        raw_y
-    ):
+    def get_adaptive_factor(self, raw_x, raw_y):
         """
         Adjust smoothing according to movement speed.
 
@@ -95,43 +79,34 @@ class CursorController:
 
             return SMOOTHING_FACTOR
 
-        movement = math.hypot(
-            raw_x - self.previous_raw_x,
-            raw_y - self.previous_raw_y
-        )
+        movement = math.hypot(raw_x - self.previous_raw_x, raw_y - self.previous_raw_y)
 
         self.previous_raw_x = raw_x
         self.previous_raw_y = raw_y
 
         if movement >= FAST_MOVEMENT_THRESHOLD:
 
-            return MIN_SMOOTHING_FACTOR
+            return MAX_SMOOTHING_FACTOR
 
         # Interpolate between minimum and maximum smoothing
         ratio = movement / FAST_MOVEMENT_THRESHOLD
 
-        # factor = (
-        #     MAX_SMOOTHING_FACTOR
-        #     - ratio
-        #     * (
-        #         MAX_SMOOTHING_FACTOR
-        #         - MIN_SMOOTHING_FACTOR
-        #     )
-        # )
-
-        factor = MIN_SMOOTHING_FACTOR + ratio * (MAX_SMOOTHING_FACTOR - MIN_SMOOTHING_FACTOR)
+        factor = MIN_SMOOTHING_FACTOR + ratio * (
+            MAX_SMOOTHING_FACTOR - MIN_SMOOTHING_FACTOR
+        )
 
         return factor
+
 
     def move_smoothly(self, raw_x, raw_y):
         """
         Apply adaptive EMA smoothing and cursor deadband.
         """
 
-        self.initialize_position(
-            raw_x,
-            raw_y
-        )
+        self.initialize_position(raw_x, raw_y)
+
+        # Calculate adaptive factor before checking deadband
+        adaptive_factor = self.get_adaptive_factor(raw_x, raw_y)
 
         # Ignore very small movement
         movement = math.hypot(
@@ -140,30 +115,24 @@ class CursorController:
         )
 
         if movement < CURSOR_DEADBAND:
-
             return
-
-        adaptive_factor = self.get_adaptive_factor(
-            raw_x,
-            raw_y
-        )
 
         self.smoothed_x = (
             adaptive_factor * raw_x
-            + (1 - adaptive_factor)
-            * self.smoothed_x
+            + (1 - adaptive_factor) * self.smoothed_x
         )
 
         self.smoothed_y = (
             adaptive_factor * raw_y
-            + (1 - adaptive_factor)
-            * self.smoothed_y
+            + (1 - adaptive_factor) * self.smoothed_y
         )
 
         pyautogui.moveTo(
             int(self.smoothed_x),
-            int(self.smoothed_y)
+            int(self.smoothed_y),
+            _pause=False
         )
+
 
     # --------------------------------------------------------
     # Mouse actions
@@ -179,10 +148,14 @@ class CursorController:
         pyautogui.rightClick()
 
     def mouse_down(self):
-        pyautogui.mouseDown()
+        if not self.mouse_button_held:
+            pyautogui.mouseDown()
+            self.mouse_button_held = True
 
     def mouse_up(self):
-        pyautogui.mouseUp()
+        if self.mouse_button_held:
+            pyautogui.mouseUp()
+            self.mouse_button_held = False
 
     def scroll(self, amount):
         pyautogui.scroll(int(amount))

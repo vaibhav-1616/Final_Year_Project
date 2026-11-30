@@ -1,0 +1,19 @@
+# Python virtual environments
+.venv/
+.venv311/
+venv/
+
+
+# Python cache and compiled files
+__pycache__/
+*.pyc
+*.pyo
+
+
+# Local backup files
+Actual_Dashboard_backup.py
+
+
+# Environment variables and secrets
+.env
+.streamlit/secrets.toml
