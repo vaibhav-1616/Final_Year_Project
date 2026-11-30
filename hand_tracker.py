@@ -21,6 +21,9 @@ class HandTracker:
 
         self.cap = cv2.VideoCapture(0)
 
+        # Reduce camera frame buffering
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
         self.cap.set(3, CAM_WIDTH)
         self.cap.set(4, CAM_HEIGHT)
 
